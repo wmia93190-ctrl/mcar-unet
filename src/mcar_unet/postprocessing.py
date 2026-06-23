@@ -2,6 +2,7 @@
 
 import numpy as np
 from scipy.ndimage import binary_fill_holes, label
+from skimage.morphology import closing, disk
 
 BACKGROUND = 0
 MEDULLA = 1
@@ -49,7 +50,9 @@ def anatomy_constrained_postprocess(
     cortex_components: int = 2,
     area_weight: float = 0.4,
     intensity_weight: float = 0.6,
+    closing_radius: int = 10,
 ) -> np.ndarray:
+    """Reproduce the post-processing used to generate the manuscript results."""
     raw_cortex = prediction == CORTEX
     raw_medulla = prediction == MEDULLA
 
@@ -60,16 +63,30 @@ def anatomy_constrained_postprocess(
         area_weight=area_weight,
         intensity_weight=intensity_weight,
     )
+    clean_cortex = binary_fill_holes(clean_cortex)
 
     has_cortex_on_left = np.maximum.accumulate(clean_cortex, axis=1)
     has_cortex_on_right = np.maximum.accumulate(clean_cortex[:, ::-1], axis=1)[:, ::-1]
     containment_region = has_cortex_on_left & has_cortex_on_right
 
     clean_medulla = keep_topk_by_area(raw_medulla & containment_region, k=1)
-    clean_medulla = binary_fill_holes(clean_medulla)
+
+    bone = clean_cortex | clean_medulla
+    closed_bone = closing(bone, footprint=disk(closing_radius))
+
+    # Treat the superior and inferior image boundaries as closed while filling holes.
+    # This reproduces the implementation used for the reported manuscript results.
+    padded_bone = np.pad(
+        closed_bone,
+        ((1, 1), (0, 0)),
+        mode="constant",
+        constant_values=1,
+    )
+    filled_bone = binary_fill_holes(padded_bone)[1:-1, :]
+    final_medulla = filled_bone & ~clean_cortex
 
     output = np.zeros_like(prediction, dtype=np.uint8)
-    output[clean_medulla] = MEDULLA
+    output[final_medulla] = MEDULLA
     output[clean_cortex] = CORTEX
     return output
 
@@ -83,5 +100,15 @@ def compute_mcar(label_map: np.ndarray) -> float:
 
 
 def compute_section_mcar(label_map: np.ndarray, sections: int = 4) -> list[float]:
-    """Compute proximal-to-distal MCAR in equal-height ROI sections."""
-    return [compute_mcar(section) for section in np.array_split(label_map, sections, axis=0)]
+    """Reproduce the equal-height section calculation used in the web implementation.
+
+    If the ROI height is not divisible by ``sections``, trailing rows are not included in
+    section-level values. Full-ROI MCAR still uses the complete label map.
+    """
+    section_height = label_map.shape[0] // sections
+    if section_height == 0:
+        raise ValueError("ROI height must be at least the number of requested sections.")
+    return [
+        compute_mcar(label_map[index * section_height : (index + 1) * section_height])
+        for index in range(sections)
+    ]

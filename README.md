@@ -23,17 +23,28 @@ pelvic radiograph.
    - `1`: medullary cavity;
    - `2`: cortical bone.
 4. Perform Gaussian-weighted sliding-window inference.
-5. Refine the prediction with area/intensity-weighted cortical component selection,
-   topological medullary containment, largest-component retention, and hole filling.
+5. Refine the prediction with the exact post-processing used for the manuscript results:
+   - retain up to two cortical components using normalized area/intensity scores
+     (`0.4`/`0.6`);
+   - fill holes in the retained cortical mask;
+   - constrain the provisional medullary mask between left and right cortical support and
+     retain its largest connected component;
+   - combine cortex and provisional medulla, apply binary closing with a disk radius of
+     `10` pixels, and fill the enclosed bone region;
+   - define the final medullary cavity as the filled bone region minus cortical bone.
 6. Compute the medullary-to-cortical area ratio:
 
    `MCAR = medullary pixel area / cortical pixel area`
 
 The inference command reports MCAR for the full ROI and for four equal-height 2.5-cm
-sections, ordered from proximal to distal.
+sections, ordered from proximal to distal. To reproduce the web implementation exactly,
+section height uses integer division; any trailing rows when ROI height is not divisible by
+four are excluded from section-level values but remain included in full-ROI MCAR.
 
 See [docs/METHOD_SCOPE.md](docs/METHOD_SCOPE.md) for the exact boundary between this
 repository and the detector/calibration stages described in the full pipeline.
+The manuscript-ready description of the previously omitted post-processing is provided in
+[docs/MANUSCRIPT_METHODS_CORRECTION.md](docs/MANUSCRIPT_METHODS_CORRECTION.md).
 
 ## Installation
 
@@ -113,7 +124,8 @@ The trained checkpoint used by the source implementation is included at
 python infer.py \
   --input-dir /path/to/cropped_rois \
   --weights checkpoints/best_unet_dual.pth \
-  --output-dir outputs
+  --output-dir outputs \
+  --closing-radius 10
 ```
 
 Outputs:
@@ -131,8 +143,9 @@ the supplied `trainnew.py` script.
 - Validation is patch-based, matching the supplied source implementation.
 - Exact results still depend on the dataset version, annotations, split, library versions,
   hardware, and whether source-only augmentations are enabled.
-- Before public release, compare masks and MCAR values from this repository against the
-  original scripts on held-out de-identified cases.
+- The post-processing in this repository follows the Hugging Face Space implementation
+  used to generate the reported results (`daiyu11/mcar-bone-screening`, app commit
+  `2e35788`).
 
 ## Citation
 

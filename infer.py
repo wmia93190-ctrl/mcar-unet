@@ -25,6 +25,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--patch-size", type=int, default=256)
     parser.add_argument("--stride", type=int, default=128)
+    parser.add_argument(
+        "--closing-radius",
+        type=int,
+        default=10,
+        help="Disk radius in pixels for manuscript post-processing.",
+    )
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--skip-postprocessing", action="store_true")
     return parser.parse_args()
@@ -63,7 +69,11 @@ def main() -> None:
             stride=args.stride,
         )
         if not args.skip_postprocessing:
-            prediction = anatomy_constrained_postprocess(prediction, image)
+            prediction = anatomy_constrained_postprocess(
+                prediction,
+                image,
+                closing_radius=args.closing_radius,
+            )
 
         output_path = args.output_dir / f"{image_path.stem}_pred.nrrd"
         write_label(output_path, prediction, reference)

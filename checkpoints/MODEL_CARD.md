@@ -13,6 +13,10 @@ use, or application to uncropped full radiographs.
 - Architecture: compact U-Net.
 - Input: two channels, raw-intensity preprocessing and CLAHE preprocessing.
 - Output classes: background (0), medullary cavity (1), cortical bone (2).
+- Reported-result post-processing: weighted cortical component selection, cortical hole
+  filling, horizontal medullary containment, largest provisional medullary component,
+  10-pixel-radius disk closing of the combined osseous mask, boundary-assisted hole
+  filling, and final medullary reconstruction as filled bone minus cortex.
 - Parameters: 1,885,251.
 - Source checkpoint epoch: 97.
 - File size: 22,694,343 bytes.
@@ -26,6 +30,8 @@ use, or application to uncropped full radiographs.
   ROI construction, and image preprocessing.
 - External validation is required before use on a new population or imaging domain.
 - The model does not localize the femur or construct the 10-cm ROI.
+- The fixed 10-pixel morphological closing radius may represent different physical sizes
+  if ROIs do not share a common pixel scale.
 - The checkpoint may encode biases present in its development data.
 
 ## License
@@ -33,4 +39,3 @@ use, or application to uncropped full radiographs.
 The checkpoint is distributed with this repository under the MIT License. Confirm that
 this licensing choice is compatible with the underlying data permissions, institutional
 policies, and co-author agreements.
-

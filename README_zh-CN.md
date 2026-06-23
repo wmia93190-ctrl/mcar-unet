@@ -4,8 +4,10 @@
 RetinaNet、股骨头/小转子定位、尺度标定，也不负责从完整髋关节或骨盆片中裁剪 ROI。
 
 模型以原始灰度和 CLAHE 增强图像组成双通道输入，输出背景、髓腔和皮质骨三类分割。
-推理采用高斯加权滑窗融合，并使用连通域面积与亮度加权筛选、髓腔拓扑包容约束及孔洞
-填充进行后处理。最终输出整段 10 cm ROI 以及四个 2.5 cm 分区的 MCAR：
+推理采用高斯加权滑窗融合。论文数据实际使用的后处理依次包括：面积/亮度加权保留两个
+皮质连通域、填充皮质孔洞、限制髓腔位于左右皮质之间、保留最大髓腔连通域、对骨区执行
+半径 10 像素的圆盘闭运算并填充封闭区域，最后以“填充骨区减去皮质”重建髓腔。
+最终输出整段 10 cm ROI 以及四个 2.5 cm 分区的 MCAR：
 
 ```text
 MCAR = 髓腔像素面积 / 皮质骨像素面积
@@ -54,7 +56,8 @@ python train.py \
 python infer.py \
   --input-dir ROI目录 \
   --weights checkpoints/best_unet_dual.pth \
-  --output-dir outputs
+  --output-dir outputs \
+  --closing-radius 10
 ```
 
 输出包括 NRRD 分割结果和 `mcar_results.csv`。
@@ -71,3 +74,7 @@ python infer.py \
 
 论文目前仍在投稿和同行评审阶段，因此仓库中使用“manuscript under review, 2026”
 作为临时引用，不填写尚不存在的期刊、卷期、页码或 DOI。论文正式发表后应更新引用。
+
+论文当前 Methods 对上述形态学重建描述不完整。建议在修回或校样前补充
+[docs/MANUSCRIPT_METHODS_CORRECTION.md](docs/MANUSCRIPT_METHODS_CORRECTION.md)
+中的英文段落，使论文、代码和已报告数据保持一致。

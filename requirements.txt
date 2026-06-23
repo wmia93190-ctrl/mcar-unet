@@ -1,6 +1,6 @@
 numpy>=1.23,<3
 opencv-python-headless>=4.8
 scipy>=1.10
+scikit-image>=0.21
 SimpleITK>=2.2
 torch>=2.0
-
